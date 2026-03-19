@@ -5,7 +5,12 @@ Tesseract OCR Configuration for License Plate Recognition
 import os
 
 # Tesseract executable path
-TESSERACT_PATH = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+import platform
+if platform.system() == "Windows":
+    TESSERACT_PATH = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+else:
+    # On Mac/Linux, we assume it's in the PATH
+    TESSERACT_PATH = "tesseract"
 
 # Optimized Tesseract configurations for license plate recognition
 TESSERACT_CONFIGS = [

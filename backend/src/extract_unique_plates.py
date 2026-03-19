@@ -655,5 +655,5 @@ def main():
             print(f"[ERROR] Failed to update error status in MongoDB: {str(db_error)}")
         sys.exit(1)
 
-if __name__ == "_main_":
+if __name__ == "__main__":
     main()

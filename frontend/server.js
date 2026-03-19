@@ -8,7 +8,7 @@ dotenv.config();
 
 const app = express();
 const PORT = 5001;
-const VITE_GOOGLE_API_KEY = process.env.VITE_GOOGLE_API_KEY;
+const VITE_GOOGLE_API_KEY = process.env.VITE_GOOGLE_API_KEY || process.env.VITE_GOOGLE_MAPS_API_KEY;
 
 // Validate API key
 if (!VITE_GOOGLE_API_KEY) {
@@ -36,11 +36,11 @@ app.get('/api/search-location', async (req, res) => {
     const apiUrl = `https://maps.googleapis.com/maps/api/place/textsearch/json?query=${encodeURIComponent(query)}&key=${VITE_GOOGLE_API_KEY}`;
 
     const response = await fetch(apiUrl);
-    
+
     if (!response.ok) {
       throw new Error(`Google API returned status ${response.status}`);
     }
-    
+
     const data = await response.json();
 
     if (data.status && data.status !== 'OK' && data.status !== 'ZERO_RESULTS') {
@@ -58,9 +58,9 @@ app.get('/api/search-location', async (req, res) => {
     res.json({ suggestedLocations: results });
   } catch (error) {
     console.error("Google Maps API error:", error);
-    res.status(500).json({ 
+    res.status(500).json({
       error: 'Failed to search locations',
-      details: error.message 
+      details: error.message
     });
   }
 });
@@ -77,11 +77,11 @@ app.get('/api/place-details', async (req, res) => {
     const apiUrl = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${encodeURIComponent(placeId)}&key=${VITE_GOOGLE_API_KEY}`;
 
     const response = await fetch(apiUrl);
-    
+
     if (!response.ok) {
       throw new Error(`Google API returned status ${response.status}`);
     }
-    
+
     const data = await response.json();
 
     if (data.status && data.status !== 'OK') {
@@ -91,24 +91,60 @@ app.get('/api/place-details', async (req, res) => {
     res.json(data.result);
   } catch (error) {
     console.error("Place details error:", error);
-    res.status(500).json({ 
+    res.status(500).json({
       error: 'Failed to get place details',
-      details: error.message 
+      details: error.message
     });
   }
 });
 
+// Use a robust error handling wrapper for async routes
+const asyncHandler = fn => (req, res, next) => {
+  Promise.resolve(fn(req, res, next)).catch(next);
+};
+
 // Health check endpoint
 app.get('/health', (req, res) => {
-  res.json({ 
-    status: 'healthy', 
+  res.json({
+    status: 'healthy',
     timestamp: new Date().toISOString(),
-    port: PORT 
+    port: PORT
   });
 });
 
-app.listen(PORT, () => {
+// Error handling middleware
+app.use((err, req, res, next) => {
+  console.error('❌ Server Error:', err.stack);
+  res.status(500).json({
+    error: 'Internal Server Error',
+    message: err.message
+  });
+});
+
+// Handle uncaught exceptions and rejections
+process.on('uncaughtException', (err) => {
+  console.error('🔥 UNCAUGHT EXCEPTION! Shutting down...');
+  console.error(err.name, err.message, err.stack);
+  process.exit(1);
+});
+
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('🔥 UNHANDLED REJECTION! Details:', reason);
+  // Optional: Do not exit for rejections unless critical
+});
+
+const server = app.listen(PORT, () => {
   console.log(`✅ Proxy server running at http://localhost:${PORT}`);
   console.log(`📍 Location search endpoint: http://localhost:${PORT}/api/search-location`);
   console.log(`🔍 Place details endpoint: http://localhost:${PORT}/api/place-details`);
+});
+
+server.on('error', (e) => {
+  if (e.code === 'EADDRINUSE') {
+    console.error(`❌ Port ${PORT} is already in use. Please kill the other process.`);
+    process.exit(1);
+  } else {
+    console.error('❌ Server failed to start:', e);
+    process.exit(1);
+  }
 });
